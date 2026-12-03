@@ -11,6 +11,7 @@ else
 	global.pigtotal = 0;
 	global.pigreduction = 0;
 	
+	//Check levels beat so we can allow stick to be purchased
 	with (obj_randomizer)
 	{
 		alarm[4] = 1;

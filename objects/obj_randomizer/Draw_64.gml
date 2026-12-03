@@ -9,44 +9,36 @@ if variable_global_exists("smallfont")
 	
 	//Draw Version
 	var versionstr = concat("RD V", version);
+	
+	
+	if (global.loaded_json)
+	{
+		var seedstr = global.rando_seed;
+	
+		if (global.rando_seed < 0)
+			seedstr = concat("M", seedstr);
+			
+		versionstr = concat(versionstr, " ", seedstr)
+
+	}
+	
 	draw_text(8, 0, versionstr);
 	
-	var seedstr = seed;
+	if (room == Mainmenu)
+		draw_text(8, 24, "F1 TO LOAD JSON")
 	
-	if (seed < 0)
-		seedstr = concat("M", seedstr);
-	
-	if (!loadedjson)
-	{
-		seedstr = concat("NEW ", seedstr);
-		
-		if (!loadedini)
-			seedstr = concat("NO INI ", seedstr);
-	}	
-	else
-	{
-		seedstr = concat("LOADED ", seedstr);
-		
-		if (!validversion)
-			seedstr = concat("MISMATCHED VERSION ", seedstr);
-	}
-	
-	if (global.missing_json <= 0)
-		draw_text(8, 24, seedstr);
-	else
-	{
-		draw_set_font(-1);
-		draw_text(8, 24, concat("MISSING ", global.missing_json," JSON FILES IN ", working_directory, "json") );
-		draw_set_font(global.smallfont);
-	}
-	
-	if (global.outdated_json)
-	{
-		draw_text(8, 48, "OUTDATED JSON");
-	}
-	
+	//Draw failed load in top right
+	//if selected JSON fails to load
 	draw_set_font(-1);
-	draw_text(8, 48 + 24, global.room_msg);
+	draw_set_halign(fa_right);
+	draw_set_valign(fa_top);
+	
+	if (failed_load)
+	{
+		var _failed_string = concat("Failed to load ", failed_load_name)
+		draw_text(24, 0, _failed_string)
+	}
+	
 	draw_set_font(global.smallfont);
-
+	
 }

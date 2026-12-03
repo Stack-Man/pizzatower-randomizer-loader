@@ -1,4 +1,11 @@
-if global.panic || (!ds_map_exists(global.transition_map, targetRoom) && !rd_array_contains(global.boss_levels, targetRoom) )
+var _loaded = global.loaded_json && variable_struct_exists(global.loaded_json_struct.levels, room_get_name(targetRoom))
+
+if (!_loaded)
+	show_debug_message(concat("Deleting level ", room_get_name(targetRoom), " as it is not in the struct"))
+
+//Delete if panic
+//Or if not loaded and not a boss level
+if ( global.panic || (!_loaded && !array_contains(global.boss_levels, targetRoom)) )
 {
 	instance_destroy();
 	instance_create(x, y + 144, obj_rubble);

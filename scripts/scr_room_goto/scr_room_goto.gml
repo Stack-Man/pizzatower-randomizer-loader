@@ -8,7 +8,7 @@ function scr_room_goto(_room)
 	
 	//Destination Struct
 	//roomid : room index
-	//letter : letter (string)
+	//letter : letter (string) TEST
 
 	var current_targetDoor = obj_player.targetDoor;
 	
@@ -18,65 +18,68 @@ function scr_room_goto(_room)
 	{
 		global.fill = 30 * 12; //extend time for long levels
 	}
-
-	if (ds_map_exists(global.transition_map, current_room) && !(current_room == tower_entrancehall && !global.panic)
-	&& !(_room == global.leveltorestart && obj_player.targetDoor == "A") //allow normal goto if destination is the start of the level with target A
-	&& !(_room == boss_pizzaface && obj_player.targetDoor == "B") //or B if pizzaface
-	)
-	{
-		var destinations = ds_map_find_value(global.transition_map, current_room);
-		
-		if (ds_map_exists(destinations, current_targetDoor) )
-		{
-			var destination = ds_map_find_value(ds_map_find_value(global.transition_map, current_room), current_targetDoor);
 	
-			var new_room_id = ds_map_find_value(destination, "roomid");
-			var new_targetDoor = ds_map_find_value(destination, "letter");
-			
-			obj_player.targetDoor = new_targetDoor;
-
-			var msg = concat("Tried to go from ", room_get_name(current_room), " ", current_room, " ", current_targetDoor, " to ", room_get_name(new_room_id), " ", new_room_id, " ", new_targetDoor);
-			global.room_msg = msg;
-			show_debug_message( msg );
-			
-			room_goto(new_room_id);
-			
-			with (obj_randomizer) //trigger the enter room logic
-			{
-				var player_hsp = 0;
-				var player_movespeed = 0;
-				
-				with (obj_player1)
-				{
-					player_hsp = hsp;
-					player_movespeed = movespeed;
-				}
-				
-				saved_hsp = player_hsp;
-				saved_movespeed = player_movespeed;
-				
-				alarm[0] = 2; //Longer delay so that objects have a chance to set their targetDoor in their step eventa
-				alarm[1] = 2; //clear and add new powerups
-			}
-
-		}
-		else
-		{
-			var msg = concat("Returning to same room ", room_get_name(current_room), " ", current_room, " current door: ", current_targetDoor);
-			global.room_msg = msg;
-			show_debug_message(msg);
-			room_goto(current_room);
-		}
+	//Use map if we're currently in a level
+	var _use_json_map = global.loaded_json && global.leveltorestart != -4 // && room_get_name(global.leveltorestart) != "undefined"
+	
+	if (_use_json_map
+		&& !(_room == global.leveltorestart && obj_player.targetDoor == "A") //except if we are starting/restarting (target is level start and A)
+		&& !(_room == boss_pizzaface && obj_player.targetDoor == "B")	//or B if pizzaface
+	) 
+	{
+		show_debug_message("leveltorestart value: " + string(global.leveltorestart));
+		show_debug_message("leveltorestart type: " + typeof(global.leveltorestart));
+		show_debug_message("loaded_json: " + string(global.loaded_json));
+		show_debug_message("room exists: " + string(room_exists(global.leveltorestart)));
+		show_debug_message(concat("SCR room goto for room ", room_get_name(room), " of level ", room_get_name(global.leveltorestart)))
 		
+		//Get the door we just entered 
+		var _door = rd_get_target_room_door()
+		
+		
+		
+		var _new_room_name = _door.target_room
+		var _new_room_id = asset_get_index(_new_room_name)
+		var _new_targetDoor = _door.target_letter
+		
+		//Store the door we're going to for later use (powerup)
+		global.loaded_door = rd_get_room_door(_new_room_name, _new_targetDoor)
+		
+		var msg = concat("Move from ", room_get_name(current_room), " ", current_room, " ", current_targetDoor, " to ", _new_room_name, " ", _new_room_id, " ", _new_targetDoor);
+		show_debug_message( msg );
+		
+		obj_player.targetDoor = _new_targetDoor;
+		room_goto(_new_room_id)
+		
+		with (obj_randomizer) //trigger the enter room logic
+		{
+			var player_hsp = 0;
+			var player_movespeed = 0;
+				
+			with (obj_player1)
+			{
+				player_hsp = hsp;
+				player_movespeed = movespeed;
+			}
+				
+			saved_hsp = player_hsp;
+			saved_movespeed = player_movespeed;
+				
+			//Set on delay to allow transition objs to
+			//Set their targetDoor in their step events
+			alarm[0] = 2; //Delete/Solidfy unused transitions in the room
+			alarm[1] = 2; //Reset powerup and add new one
+		}
 	}
 	else
 	{
 		room_goto(_room);
+
+		//clean up failed level entrances
+		show_debug_message(concat("Went directly to room ", room_get_name(_room)))
 		
-		with (obj_randomizer) //trigger the enter room logic, mostly for entrance rooms
-		{
+		with (obj_randomizer)
 			alarm[0] = 2;
-		}
 	}
 	
 	

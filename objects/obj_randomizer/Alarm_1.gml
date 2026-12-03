@@ -1,30 +1,25 @@
-// @description clear and give transformation
+/// @description Clear and Give Transformation
+
+//Clear transformation if applicable
 rd_clear_transformation();
-			
-if (ds_map_exists(global.powerup_map, room) )
+
+//Read door struct for powerup
+if (global.loaded_door != undefined)
 {
-	var powerup_room = ds_map_find_value(global.powerup_map, room);
-	
-	if (ds_map_exists(powerup_room, obj_player.targetDoor) )
+	if (variable_struct_exists(global.loaded_door, "powerup"))
 	{
-		var powerup = ds_map_find_value(powerup_room, obj_player.targetDoor);
-		var found_time = ds_map_find_value(powerup, "poweruptime");
+		var _powerup_struct = global.loaded_door.powerup
 		
-		if (found_time == pathtime.any 
-		|| (global.panic && found_time== pathtime.pizzatime)
-		|| (!global.panic && found_time == pathtime.notpizzatime) )
+		var _powerup_time = _powerup_struct.poweruptime
+		
+		if (_powerup_time == "BOTH"
+		|| (global.panic && _powerup_time == "PIZZATIME")
+		|| (!global.panic && _powerup_time == "NOTPIZATIME") )
 		{
-			var found_type = ds_map_find_value(powerup, "poweruptype");
-			rd_give_transformation(found_type);
+			var _powerup_type = _powerup_struct.poweruptype
+			rd_give_transformation(_powerup_type)
 		}
+		
+		
 	}
 }
-
-with (obj_pause)
-{
-	if (variable_instance_exists(self, "roomtorestart") )
-		show_debug_message( concat("Pause's Room to restart: ", roomtorestart) );
-}
-
-if (variable_global_exists("leveltorestart"))
-	show_debug_message( concat("Level to restart: ", global.leveltorestart, " title: ", room_get_name(global.leveltorestart)) );

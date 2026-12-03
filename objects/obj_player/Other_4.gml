@@ -182,6 +182,7 @@ if (object_index != obj_player2 || global.coop == true)
 		y = obj_doorG.y - 14;
 	}*/
 }
+
 if verticalhallway
 {
 	verticalbuffer = 2;
