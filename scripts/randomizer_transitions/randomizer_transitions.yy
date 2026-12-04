@@ -1,7 +1,7 @@
 {
   "resourceType": "GMScript",
   "resourceVersion": "1.0",
-  "name": "randomizer_place_player",
+  "name": "randomizer_transitions",
   "isCompatibility": false,
   "isDnD": false,
   "parent": {

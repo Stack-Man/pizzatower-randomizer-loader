@@ -82,167 +82,119 @@ if (place_meeting(x, y, obj_boxofpizza) || place_meeting(x, y - 1, obj_boxofpizz
 	hallway = false;
 	state = states.crouch;
 }
-if (object_index != obj_player2 || global.coop == true)
+//TODO: replace all player enetr room logic
+//with rd_transition if in level
+//and room is not leveltorestart with targetDoor as A (aka, entering or restarting a level)
+var _use_randomize_transition_logic = rd_use_randomizer_logic_on_transition(room)
+
+if (_use_randomize_transition_logic)
 {
-	switch (targetDoor)
+	show_debug_message("Calling rd_transition")
+	rd_transition()
+}
+else
+{
+	show_debug_message("using default transition")
+	
+	//Door, box, and other 
+	if (object_index != obj_player2 || global.coop == true)
 	{
-		case "A":
-			rd_send_to_door(obj_doorA);
-			break;
-		case "B":
-			rd_send_to_door(obj_doorB);
-			break;
-		case "C":
-			rd_send_to_door(obj_doorC);
-			break;
-		case "D":
-			rd_send_to_door(obj_doorD);
-			break;
-		case "E":
-			rd_send_to_door(obj_doorE);
-			break;
-		case "F":
-			rd_send_to_door(obj_doorF);
-			break;
-		case "G":
-			rd_send_to_door(obj_doorG);
-			break;
-		default:
-			break;
+		switch (targetDoor)
+		{
+			case "A":
+				rd_send_to_door(obj_doorA);
+				break;
+			case "B":
+				rd_send_to_door(obj_doorB);
+				break;
+			case "C":
+				rd_send_to_door(obj_doorC);
+				break;
+			case "D":
+				rd_send_to_door(obj_doorD);
+				break;
+			case "E":
+				rd_send_to_door(obj_doorE);
+				break;
+			case "F":
+				rd_send_to_door(obj_doorF);
+				break;
+			case "G":
+				rd_send_to_door(obj_doorG);
+				break;
+			default:
+				break;
+		}
+	
 	}
 	
-	/*if (targetDoor == "A" && instance_exists(obj_doorA))
+	if verticalhallway
 	{
-		if hallway == 1
-			x = obj_doorA.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorA.x + 32;
-		else
-			x = obj_doorA.x + 16;
-		y = obj_doorA.y - 14;
+		verticalbuffer = 2;
+		var _vinst = -4;
+		with obj_verticalhallway
+		{
+			event_perform(ev_step, ev_step_normal);
+			if targetDoor == other.targetDoor
+				_vinst = id;
+		}
+		if _vinst != -4
+		{
+			x = _vinst.x + (_vinst.sprite_width * vertical_x);
+			var bbox_size = abs(bbox_right - bbox_left);
+			x = clamp(x, _vinst.x + bbox_size, _vinst.bbox_right - bbox_size);
+			trace(x, _vinst.x);
+			if vhallwaydirection > 0
+				y = _vinst.bbox_bottom + 32;
+			else
+				y = _vinst.bbox_top - 78;
+			if verticalstate == states.climbwall
+				state = states.climbwall;
+			if state == states.climbwall
+			{
+				x = round(x);
+				var i = 0;
+				while (!scr_solid(x + xscale, y))
+				{
+					x += xscale;
+					trace(x);
+					i++;
+					if i > room_width
+						break;
+				}
+			}
+			y += verticalhall_vsp;
+			vsp = verticalhall_vsp;
+		}
+		y += (vhallwaydirection * 20);
+		y = floor(y);
+		verticalstate = states.normal;
 	}
-	if (targetDoor == "B" && instance_exists(obj_doorB))
+	
+	if (character == "M" && place_meeting(x, y, obj_boxofpizza))
 	{
-		if hallway == 1
-			x = obj_doorB.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorB.x + 32;
-		else
-			x = obj_doorB.x + 16;
-		y = obj_doorB.y - 14;
+		while (place_meeting(x, y, obj_boxofpizza))
+		{
+			var _inst = instance_place(x, y, obj_boxofpizza);
+			y -= _inst.image_yscale;
+		}
 	}
-	if (targetDoor == "C" && instance_exists(obj_doorC))
+	
+	if state == states.taxi
 	{
-		if hallway == 1
-			x = obj_doorC.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorC.x + 32;
-		else
-			x = obj_doorC.x + 16;
-		y = obj_doorC.y - 14;
+		x = obj_stopsign.x;
+		y = obj_stopsign.y;
 	}
-	if (targetDoor == "D" && instance_exists(obj_doorD))
+	
+	if state == states.spaceshuttle
 	{
-		if hallway == 1
-			x = obj_doorD.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorD.x + 32;
-		else
-			x = obj_doorD.x + 16;
-		y = obj_doorD.y - 14;
+		x = obj_spaceshuttlestop.x;
+		y = obj_spaceshuttlestop.y;
 	}
-	if (targetDoor == "E" && instance_exists(obj_doorE))
-	{
-		if hallway == 1
-			x = obj_doorE.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorE.x + 32;
-		else
-			x = obj_doorE.x + 16;
-		y = obj_doorE.y - 14;
-	}
-	if (targetDoor == "F" && instance_exists(obj_doorF))
-	{
-		if hallway == 1
-			x = obj_doorF.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorF.x + 32;
-		else
-			x = obj_doorF.x + 16;
-		y = obj_doorF.y - 14;
-	}
-	if (targetDoor == "G" && instance_exists(obj_doorG))
-	{
-		if hallway == 1
-			x = obj_doorG.x + (hallwaydirection * 100);
-		else if box == 1
-			x = obj_doorG.x + 32;
-		else
-			x = obj_doorG.x + 16;
-		y = obj_doorG.y - 14;
-	}*/
+
 }
 
-if verticalhallway
-{
-	verticalbuffer = 2;
-	var _vinst = -4;
-	with obj_verticalhallway
-	{
-		event_perform(ev_step, ev_step_normal);
-		if targetDoor == other.targetDoor
-			_vinst = id;
-	}
-	if _vinst != -4
-	{
-		x = _vinst.x + (_vinst.sprite_width * vertical_x);
-		var bbox_size = abs(bbox_right - bbox_left);
-		x = clamp(x, _vinst.x + bbox_size, _vinst.bbox_right - bbox_size);
-		trace(x, _vinst.x);
-		if vhallwaydirection > 0
-			y = _vinst.bbox_bottom + 32;
-		else
-			y = _vinst.bbox_top - 78;
-		if verticalstate == states.climbwall
-			state = states.climbwall;
-		if state == states.climbwall
-		{
-			x = round(x);
-			var i = 0;
-			while (!scr_solid(x + xscale, y))
-			{
-				x += xscale;
-				trace(x);
-				i++;
-				if i > room_width
-					break;
-			}
-		}
-		y += verticalhall_vsp;
-		vsp = verticalhall_vsp;
-	}
-	y += (vhallwaydirection * 20);
-	y = floor(y);
-	verticalstate = states.normal;
-}
-if (character == "M" && place_meeting(x, y, obj_boxofpizza))
-{
-	while (place_meeting(x, y, obj_boxofpizza))
-	{
-		var _inst = instance_place(x, y, obj_boxofpizza);
-		y -= _inst.image_yscale;
-	}
-}
-if state == states.taxi
-{
-	x = obj_stopsign.x;
-	y = obj_stopsign.y;
-}
-if state == states.spaceshuttle
-{
-	x = obj_spaceshuttlestop.x;
-	y = obj_spaceshuttlestop.y;
-}
+
 hallway = false;
 verticalhallway = false;
 box = false;

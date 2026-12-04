@@ -20,12 +20,8 @@ function scr_room_goto(_room)
 	}
 	
 	//Use map if we're currently in a level
-	var _use_json_map = global.loaded_json && global.leveltorestart != -4 // && room_get_name(global.leveltorestart) != "undefined"
-	
-	if (_use_json_map
-		&& !(_room == global.leveltorestart && obj_player.targetDoor == "A") //except if we are starting/restarting (target is level start and A)
-		&& !(_room == boss_pizzaface && obj_player.targetDoor == "B")	//or B if pizzaface
-	) 
+	//and not restarting/entering a level
+	if (global.loaded_json and rd_use_randomizer_logic_on_transition(_room))
 	{
 		show_debug_message("leveltorestart value: " + string(global.leveltorestart));
 		show_debug_message("leveltorestart type: " + typeof(global.leveltorestart));
@@ -35,9 +31,7 @@ function scr_room_goto(_room)
 		
 		//Get the door we just entered 
 		var _door = rd_get_target_room_door()
-		
-		
-		
+
 		var _new_room_name = _door.target_room
 		var _new_room_id = asset_get_index(_new_room_name)
 		var _new_targetDoor = _door.target_letter
