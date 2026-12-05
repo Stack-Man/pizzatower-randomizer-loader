@@ -99,6 +99,7 @@ else
 	//Door, box, and other 
 	if (object_index != obj_player2 || global.coop == true)
 	{
+		show_debug_message("sending to door ", targetDoor)
 		switch (targetDoor)
 		{
 			case "A":
@@ -123,6 +124,7 @@ else
 				rd_send_to_door(obj_doorG);
 				break;
 			default:
+				show_debug_message("Failed to call rd_send_to_door to door: ", targetDoor)
 				break;
 		}
 	

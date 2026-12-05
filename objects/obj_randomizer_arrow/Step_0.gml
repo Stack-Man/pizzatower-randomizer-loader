@@ -12,7 +12,7 @@ else
 	if (global.leveltorestart != -4 && room != current_room || room_struct == undefined)
 	{
 		current_room = room
-		room_struct = rd_get_room(room_get_name(room))
+		room_struct = rd_get_room(room_get_name(room))	
 		
 		show_debug_message(concat("Tried to load struct of room ", room_get_name(room), " for level ", room_get_name(global.leveltorestart)))
 	}
@@ -29,9 +29,6 @@ else
 		if (global.panic)
 			_target_door = room_struct.target_door_PT
 	
-		//Make red if we're in a room during the wrong time
-		var _red = false
-		
 		var _swap = _target_door == undefined || room_get_name(global.leveltorestart) == "tower_finalhallway"
 	
 		//target undefined means we
@@ -39,130 +36,121 @@ else
 		//also swap if we are in CTOP because its a oneway level thats always in PT
 		if (_swap)
 		{
-			_red = true
-		
-			//Flip target
-			
 			if (global.panic)
 				_target_door = room_struct.target_door_NPT
 			else
 				_target_door = room_struct.target_door_PT
 		}
 	
-		if (_red)
-		{
-			image_blend = c_red;
-		}
-		else
-		{
-			image_blend = c_white;
-		}
 	
-		var _target_obj = obj_doorA
-		
-		switch _target_door
-		{
-			case "A":
-				_target_obj = obj_doorA
-				break
-			case "B":
-				_target_obj = obj_doorB
-				break
-			case "C":
-				_target_obj = obj_doorC
-				break
-			case "D":
-				_target_obj = obj_doorD
-				break
-			case "E":
-				_target_obj = obj_doorE
-				break
-			case "F":
-				_target_obj = obj_doorF
-				break
-			case "G":
-				_target_obj = obj_doorG
-				break
-			case "taxi":
-				_target_obj = obj_taxi
-				break
-			case "rocket":
-				_target_obj = obj_spaceshuttle
-				break
-			case "secret":
-				_target_obj = obj_secretportal
-				break
-		}
+		var _target = undefined
 		
 		if (instance_exists(obj_hungrypillar))
 		{
-			_target_obj = obj_hungrypillar
+			var _target_obj = obj_hungrypillar
+			_target = instance_find(_target_obj, 0);
 		}
-	
-		var _target = instance_find(_target_obj, 0);
+		else
+		{
+			//Only find the target transition obj if room or target door or current level
+			//no longer match what it was when we loaded the target
+			if (room != loaded_room || _target_door != loaded_door || loaded_level != global.leveltorestart)
+			{
+				//target the transition object instead of the door object
+				var _results = rd_get_transition_obj_of_target_door(_target_door)
 
-		//if the target exists, point towards it
-		//place between player and target, offset from player
-		//but never further than target
+				var _door_type = _results[0]
+				var _door_obj = _results[1]
+				var _target_transition_type = _results[2]
+				var _target_transition_obj = _results[3]
+			
+				if (_target_transition_obj != undefined)
+				{
+					loaded_room = room
+					loaded_door = _target_door
+					loaded_target = _target_transition_obj
+					loaded_level = global.leveltorestart
+				
+					show_debug_message(concat("arrow loaded ", loaded_door, " with object type ", object_get_name(loaded_target)))
+			
+					_target = loaded_target
+				}
+				else
+				{
+					show_debug_message(concat("Arrow could not load ", _target_door))
+				}
+				
+			}
+			//use the already loaded target
+			else
+			{
+				_target = loaded_target
+			}
+			
+		}
+		
+		//Place and rotate the arrow relative to target
+		//Keep outside target's sprite bounds
+		//Keep on screen
+		//And make invisible when player is close
+		//TODO: doesn't position arrow properly for keydoor and taxi, or exit gate, or john
 		if (instance_exists(_target))
 		{
-		    var _player = obj_player;
-
-		    // Margin from screen edges
-		    var _margin = 32;
-
-		    // Direction towards target
-		    var _dir = point_direction(
-		        _player.x, _player.y,
-		        _target.x, _target.y
-		    );
-
-		    // Distance to target
-		    var _target_distance = point_distance(
-		        _player.x, _player.y,
-		        _target.x, _target.y
-		    );
-
-		    // Screen boundaries with margin
-		    var _left = camera_get_view_x(view_camera[0]) + _margin;
-		    var _top = camera_get_view_y(view_camera[0]) + _margin;
-		    var _right = camera_get_view_x(view_camera[0])
-		        + camera_get_view_width(view_camera[0]) - _margin;
-		    var _bottom = camera_get_view_y(view_camera[0])
-		        + camera_get_view_height(view_camera[0]) - _margin;
-
-		    // Direction vector
-		    var _dx = lengthdir_x(1, _dir);
-		    var _dy = lengthdir_y(1, _dir);
-
-		    // Calculate distance to screen edge
-		    var _screen_distance = _target_distance;
-
-		    if (_dx > 0)
-		        _screen_distance = min(_screen_distance, (_right - _player.x) / _dx);
-
-		    if (_dx < 0)
-		        _screen_distance = min(_screen_distance, (_left - _player.x) / _dx);
-
-		    if (_dy > 0)
-		        _screen_distance = min(_screen_distance, (_bottom - _player.y) / _dy);
-
-		    if (_dy < 0)
-		        _screen_distance = min(_screen_distance, (_top - _player.y) / _dy);
-
-		    // Never go further than target
-		    var _distance = min(_screen_distance, _target_distance);
-
-		    // Position arrow
-		    x = _player.x + lengthdir_x(_distance, _dir);
-		    y = _player.y + lengthdir_y(_distance, _dir);
-
-		    // Rotate arrow
-		    image_angle = _dir - 90;
+			var _player = obj_player
+			var _margin = 32
+			
+			//get sprite bbox x/y world coordinates
+			var _sprite = _target.sprite_index
+			var _sprite_left = _target.x + sprite_get_bbox_left(_sprite) - _margin;
+			var _sprite_right = _target.x + sprite_get_bbox_right(_sprite) + _margin;
+			var _sprite_top = _target.y + sprite_get_bbox_top(_sprite) - _margin;
+			var _sprite_bottom = _target.y + sprite_get_bbox_bottom(_sprite) + _margin;
+			
+			//get screen x/y world coordinates
+			var _cam = view_camera[0];
+			var _screen_left = camera_get_view_x(_cam) + _margin;
+			var _screen_right = camera_get_view_x(_cam) + camera_get_view_width(_cam) - _margin;
+			var _screen_top = camera_get_view_y(_cam) + _margin;
+			var _screen_bottom = camera_get_view_y(_cam) + camera_get_view_height(_cam) - _margin;
+			
+			//_screen_right > _sprite_left == sprite's left side is on screen
+			var _left = min(_sprite_left, _screen_right)
+			var _right = max(_sprite_right, _screen_left)
+			var _top = min(_sprite_top, _screen_bottom)
+			var _bottom = max(_sprite_bottom, _screen_top)
+			
+			//Keep aligned with player for whichever value doesn't clamp (player is between both sides)
+			var _arrow_x = _player.x
+			var _arrow_y = _player.y
+			
+			//player entirely left of left side, use that side as x
+			if (_player.x < _left)
+				_arrow_x = _left
+			else if (_player.x > _right)
+				_arrow_x = _right
+			
+			if (_player.y < _top)
+				_arrow_y = _top
+			else if (_player.y > _bottom)
+				_arrow_y = _bottom
+			
+			
+			//If player is close to arrow or its within the sprite bounds, the arrow will turn invisible
+			var final_distance = point_distance(_player.x, _player.y, _arrow_x, _arrow_y)
+			visible = final_distance > 32
+			
+			//Place arrow
+			x = _arrow_x
+			y = _arrow_y
+			
+			//Rotate arrow
+			//point towards target center
+			var _center_x = _target.x - sprite_get_xoffset(_target.sprite_index) + (_target.sprite_width * 0.5);
+			var _center_y = _target.y - sprite_get_yoffset(_target.sprite_index) + (_target.sprite_height * 0.5)
+			var _angle = point_direction(_arrow_x, _arrow_y, _center_x, _center_y);
+		    image_angle = _angle - 90;
 		}
-	}
-	
-			
-			
+		
+	}		
 	
 }

@@ -6,11 +6,16 @@ function rd_send_to_door(_door_obj)
 {
 	if (instance_exists(_door_obj))
 	{
-		//TODO: can't use player stored variables to determine
-		//What we're exiting from, because of mismatched transition types
 		if hallway == 1
 		{
-			rd_hallway(_door_obj)
+			var _hallway = instance_place(_door_obj.x, _door_obj.y, obj_hallway)
+			
+			if (_hallway != noone)
+			{
+				rd_hallway(_hallway, _door_obj)
+			}
+			
+			
 		}	
 		else if box == 1
 		{
@@ -41,7 +46,8 @@ function rd_use_randomizer_logic_on_transition(_room)
 
 //we MUST run this function in an alarm with a delay
 //because door objects do NOT set their targetDoor until their step function!
-//WAIT we can use event_perform(ev_step, ev_step_normal); to force the calling object to run its step code (and init the tagetDoor)
+
+//TODO: (cosmetic), does not arrive in taxi/shuttle if taxistop/spaceshuttlestop was destination
 function rd_transition()
 {
 	//Assume we are called by obj_player
@@ -49,6 +55,68 @@ function rd_transition()
 	show_debug_message(concat("Using RD transition in ", room_get_name(room), " for ", targetDoor))
 	
 	var _target_door = targetDoor
+	
+	
+	//Exiting from taxi and not entering taxi, override some values
+	if (state = states.taxi and !(_target_door == "taxi" or _target_door == "taxistart"))
+	{
+		cutscene = false
+		visible = true
+	}
+
+	var _results = rd_get_transition_obj_of_target_door(_target_door)
+
+	var _door_type = _results[0]
+	var _door_obj = _results[1]
+	var _target_transition_type = _results[2]
+	var _target_transition_obj = _results[3]
+		
+	//assume type is defined if obj is
+	if (_target_transition_obj != undefined) 
+	{
+		show_debug_message(concat("Found transition for ", _target_door, " of type ", object_get_name(_target_transition_type)))
+		
+		//Perform player placement logic
+		switch (_target_transition_type)
+		{
+			case obj_hallway:
+				rd_hallway(_target_transition_obj, _door_obj)
+				break;
+			case obj_verticalhallway:
+				rd_verticalhallway(_target_transition_obj, _door_obj)
+				break;
+			case obj_door:
+			case obj_geromedoor:
+			case obj_keydoor:
+				rd_door(_target_transition_obj, _door_obj)
+				break;
+			case obj_boxofpizza:
+				rd_box(_target_transition_obj, _door_obj)
+				break;
+			case obj_spaceshuttlestop:
+				rd_spaceshuttle(_target_transition_obj, _door_obj)
+				break;
+			case obj_stopsign:
+			case obj_taxi:
+				rd_taxi(_target_transition_obj, _door_obj)
+				break;
+			case obj_secretportal:
+				rd_secretportal(_target_transition_obj, _door_obj)
+				break;
+			case obj_secretportalstart:
+				rd_secretportalstart(_target_transition_obj, _door_obj)
+				break;
+		}
+	}
+	else
+	{
+		show_debug_message(concat("Could not find transition with target door ", targetDoor))
+	}
+
+}
+
+function rd_get_transition_obj_of_target_door(_target_door)
+{
 	var _door_type = obj_doorA
 	
 	//Get the type of door object we want to target
@@ -75,17 +143,27 @@ function rd_transition()
 		case "G":
 			_door_type = obj_doorG;
 			break;
+		case "ROCKET":
 		case "rocket":
 			_door_type = obj_spaceshuttlestop
 			break;
+		//differentiate between taxi destination and taxistart destinationn
+		//taxisart is stopsign, taxi is actual taxi
+		//this is needed for street_houseX rooms in case the player goes backwards after exiting
 		case "taxi":
+			_door_type = obj_taxi
+			break;
+		case "taxistart":
 			_door_type = obj_stopsign
 			break;
 		case "secret":
 			_door_type = obj_secretportal
 		default:
+			show_debug_message(concat("rd_get_transition_obj_of_target_door not implemented for targetDoor ", _target_door))
 			break;
 	}
+	
+	show_debug_message(concat("rd_get_transition_obj_of_target_door for ", _target_door, " is obj ", object_get_name(_door_type)))
 		
 	//Get the first instance of this door object
 	//Assume it exists
@@ -94,10 +172,22 @@ function rd_transition()
 	var _possible_transitions = [obj_door, obj_keydoor, obj_geromedoor, obj_boxofpizza, obj_hallway, obj_verticalhallway]
 	var _target_transition_obj = undefined
 	var _target_transition_type = undefined
+	
+	//If door obj doesn't exist, it may be war_13, which has A defined for its exit even though it doesnt exist
+	if (_door_obj == noone)
+	{
+		var _possible_exit_gate = instance_find(obj_exitgate, 0);
+		
+		if (_possible_exit_gate != noone)
+		{
+			_target_transition_obj = _possible_exit_gate
+			_target_transition_type = obj_exitgate
+		}
+	}
 		
 	//Skip search for these, there is only one
 	//instance and it has no "targetDoor" variable
-	if (array_contains(["taxi", "rocket"], _target_door))
+	else if (array_contains(["taxi", "rocket", "ROCKET", "taxistart"], _target_door))
 	{
 		_target_transition_obj = instance_find(_door_type, 0);
 		_target_transition_type = _door_type
@@ -129,90 +219,64 @@ function rd_transition()
 	//otherwise, find the obj with the correct targetDoor
 	else
 	{
-		//Find the first transition object with the correct targetDoor
-		for (var i = 0; i < array_length(_possible_transitions); i++)
-		{
-			var _candidate_transition = _possible_transitions[i]
-			var _found = false
-			
-			//with every transition of this type
-			with (_candidate_transition)
-			{
-				
-				
-				if (_candidate_transition == obj_door)
-				{
-					//For obj_door only, the targetDoor init is in alarm
-					event_perform(ev_alarm, 0)
-				}
-				else
-				{
-					//Force the object to run step code,
-					//which initializes its targetDoor variable
-					event_perform(ev_step, ev_step_normal) 
-				}
-					
-				//if targetDoor is a match, break and use this transition
-				if (targetDoor == _target_door)
-				{
-					show_debug_message(concat("Found Target ", object_get_name(_candidate_transition), " had ", targetDoor, " which IS ", _target_door))
-					
-					_found = true
-					_target_transition_obj = self
-					_target_transition_type = _candidate_transition
-					break;
-				}
-				else
-				{
-					show_debug_message(concat("Target ", object_get_name(_candidate_transition), " had ", targetDoor, " which is not ", _target_door))
-				}
-			}
-				
-			if (_found)
-				break;
-					
-		}
-	}
 		
-	//assume type is defined if obj is
-	if (_target_transition_obj != undefined) 
-	{
-		//Perform player placement logic
-		switch (_target_transition_type)
+		//Check if door obj is overlapping with an exit gate before checking targetDoors
+		var _possible_exit_gate = instance_position(_door_obj.x, _door_obj.y, obj_exitgate)
+		
+		if (_possible_exit_gate != noone)
 		{
-			case obj_hallway:
-				rd_hallway(_target_transition_obj, _door_obj)
-				break;
-			case obj_verticalhallway:
-				rd_verticalhallway(_target_transition_obj, _door_obj)
-				break;
-			case obj_door:
-			case obj_geromedoor:
-			case obj_keydoor:
-				rd_door(_target_transition_obj, _door_obj)
-				break;
-			case obj_boxofpizza:
-				rd_box(_target_transition_obj, _door_obj)
-				break;
-			case obj_spaceshuttlestop:
-				rd_spaceshuttle(_target_transition_obj, _door_obj)
-				break;
-			case obj_stopsign:
-				rd_taxi(_target_transition_obj, _door_obj)
-				break;
-			case obj_secretportal:
-				rd_secretportal(_target_transition_obj, _door_obj)
-				break;
-			case obj_secretportalstart:
-				rd_secretportalstart(_target_transition_obj, _door_obj)
-				break;
+			_target_transition_obj = _possible_exit_gate
+			_target_transition_type = obj_exitgate
 		}
+		else
+		{
+			//Find the first transition object with the correct targetDoor
+			for (var i = 0; i < array_length(_possible_transitions); i++)
+			{
+				var _candidate_transition = _possible_transitions[i]
+				var _found = false
+			
+				//with every transition of this type
+				with (_candidate_transition)
+				{
+					if (_candidate_transition == obj_door)
+					{
+						//For obj_door only, the targetDoor init is in alarm
+						event_perform(ev_alarm, 0)
+					}
+					else
+					{
+						//Force the object to run step code,
+						//which initializes its targetDoor variable
+						event_perform(ev_step, ev_step_normal) 
+					}
+					
+					//if targetDoor of tested obj is a match, break and use this transition
+					if (targetDoor == _target_door)
+					{
+						show_debug_message(concat("Found Target ", object_get_name(_candidate_transition), " had ", targetDoor, " which IS ", _target_door))
+					
+						_found = true
+						_target_transition_obj = self
+						_target_transition_type = _candidate_transition
+						break;
+					}
+					else
+					{
+						show_debug_message(concat("Target ", object_get_name(_candidate_transition), " had ", targetDoor, " which is not ", _target_door))
+					}
+				}
+				
+				if (_found)
+					break;
+					
+			}
+		}
+		
+		
 	}
-	else
-	{
-		show_debug_message(concat("Could not find transition with target door ", targetDoor))
-	}
-
+	
+	return [_door_type, _door_obj, _target_transition_type, _target_transition_obj]
 }
 
 //Functions below assume we are acting on an obj_player
@@ -225,7 +289,7 @@ function rd_hallway(_hallway, _door_obj)
 	{
 		state = states.normal
 		
-		hsp = vsp
+		hsp = abs(vsp) * _hallway.image_xscale * -1;	
 		vsp = 0
 	}
 	
@@ -234,6 +298,32 @@ function rd_hallway(_hallway, _door_obj)
 	//direciton and scale, instead of the SOURCE hallway
 	x = _door_obj.x + (_true_direction * 100);
 	y = _door_obj.y - 14;
+}
+
+//TODO: Doesn't work if shotgun is applied
+function rd_superjump()
+{
+	//TODO: no sound plays
+	var sjumpsnd = superjumpsnd;
+	if !ispeppino
+		sjumpsnd = snd_noiseSjump;
+		
+	fmod_event_instance_set_parameter(sjumpsnd, "state", 2, true);
+	
+	sprite_index = spr_superjump;
+	state = states.Sjump;
+	vsp = min(vsp, -17);
+	image_index = 0;
+}
+
+//TODO: does not work at all
+function rd_bodyslam()
+{
+	state = states.freefall;
+	freefallsmash = 12;
+	vsp = max(vsp, 14);
+	sprite_index = spr_bodyslamfall;
+	image_index = 0;
 }
 
 function rd_verticalhallway(_verticalhallway, _door_obj)
@@ -255,31 +345,18 @@ function rd_verticalhallway(_verticalhallway, _door_obj)
 		
 		//Update state since we may be in an incompatible state
 		
-		//clear HSP, save it to set VSP
-		var abs_hsp = abs(hsp)
+		//clear HSP
 		hsp = 0
-		
-		//min 20 VSP in case HSP is 0
-		var _target_vsp = min(abs_hsp, 20)
-		
-		//negative vhall is up, positive vhall is down
-		//vhalldir is flip of target vhall, so flip the above
-		//TODO: scr_playerreset()
+
+		//TODO: does not work if shotgun powerup is given,
+		//may be overriding?
 		if (vhallwaydirection > 0)
 		{
-			//Going up, enter superjump state with 20 VSP
-			vsp = 20
-			verticalhall_vsp = 20
-			
-			state = states.Sjump
+			rd_bodyslam()
 		}
 		else
 		{
-			//Going down, enter ground pound with 20 vsp
-			vsp = -20
-			verticalhall_vsp = -20
-			
-			state = states.superslam
+			rd_superjump()
 		}
 		
 	}
@@ -335,7 +412,6 @@ function rd_verticalhallway(_verticalhallway, _door_obj)
 
 function rd_door(_door, _door_obj)
 {
-	//TODO: exit from door with animation at proper height, killing VSP/HSP
 	vsp = 0
 	hsp = 0
 	

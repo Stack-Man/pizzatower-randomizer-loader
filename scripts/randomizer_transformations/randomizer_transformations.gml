@@ -24,7 +24,8 @@ function rd_clear_transformation()
 	//Clear any powerups leftover (mort barrel rocket?)
 	with (obj_player)
 	{
-		//TODO: will this prevent clearing transformations upon exiting a door? This function gets called 2 frames after entering the room so maybe not
+		//Checks if we are currently in a transformation
+		//Not sure why we need to check against door state...
 		if (!scr_transformationcheck() && state != states.comingoutdoor && state != states.door)
 		{
 			if state == states.ghost
@@ -37,8 +38,16 @@ function rd_clear_transformation()
 			}
 
 			transformationsnd = false;
-			state = states.normal;
-			sprite_index = spr_idle;
+			
+			//Avoid resetting state if we are in a bodyslam, super jump or climbing a wall
+			//or entering or exiting a door
+			if (state != states.Sjump and state != states.freefall and state != states.climbwall && state != states.comingoutdoor && state != states.door)
+			{
+				state = states.normal;
+				sprite_index = spr_idle;
+			}
+				
+				
 			dir = xscale;
 			ghostdash = false;
 			ghostpepper = 0;
@@ -63,7 +72,7 @@ function rd_clear_transformation()
 		rd_peppino();
 	}
 	
-	if (instance_exists(obj_player1) && obj_player1.isgustavo) //clear natural gustavo from street jail or forest G1
+	if (instance_exists(obj_player1) && obj_player1.isgustavo) //clear naturally given gustavo from street jail or forest G1
 	{
 		rd_peppino();
 	}
@@ -72,7 +81,6 @@ function rd_clear_transformation()
 }
 
 
-//TODO: implement "ghostking ball" for that gerome door loop room in chateau
 function rd_give_transformation(upper_name)
 {
 	var name = string_lower(upper_name)
@@ -99,7 +107,9 @@ function rd_give_transformation(upper_name)
 				rd_ghostking();
 				break;
 			case "ghostking_ball":
-				rd_ghostking();
+				if (global.panic)
+					rd_ghostking();
+					
 				rd_ball();
 				break;
 			case "rocket":
@@ -184,6 +194,15 @@ function rd_satan()
 function rd_shotgun()
 {
 	shotgunAnim = true;
+	
+	if (state == states.Sjump)
+	{
+		rd_superjump()
+	}
+	else if (state == states.freefall)
+	{
+		rd_bodyslam()
+	}
 }
 
 function rd_peppino()
