@@ -3,8 +3,6 @@ Generate seeds using https://github.com/Stack-Man/pizzatower-randomizer
 
 BUGS TODO:
 
-!!! Getting caught by tricky treat ghost crashes the game (invalid room goto)
-replace with john ghost logic?
 
 1. kidsparty_escape1 loses track of destroyed shotgun block after destroying during NPT and returning during PT 
 2. arbitrary to vertical transition does not bodyslam, does not super jump if holding shotgun, no super jump sound
