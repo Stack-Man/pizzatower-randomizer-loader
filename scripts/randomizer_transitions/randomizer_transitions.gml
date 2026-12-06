@@ -92,7 +92,7 @@ function rd_transition()
 		cutscene = false
 	}
 	
-	if (state == states.comingoutdoor or state == states.taxi or state == states.policetaxi or state == states.spaceshuttle)
+	if (state == states.comingoutdoor or state == states.taxi or state == states.policetaxi or state == states.spaceshuttle or state == states.door)
 	{
 		state = states.normal
 	}

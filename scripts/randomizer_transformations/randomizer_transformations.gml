@@ -10,12 +10,35 @@ function rd_clear_and_give_transformation()
 			var _powerup_struct = global.loaded_door.powerup
 		
 			var _powerup_time = _powerup_struct.poweruptime
+			var _powerup_type = _powerup_struct.poweruptype
+			
+			//Allow noise to have jetpack in any freezer level
+			
+			with (obj_player)
+			{
+				//is noise and freezer is in the room name
+				var _is_freezer = string_pos("freezer", room_get_name(room)) > 0
+				var _noise_jetpack_override = !ispeppino and _is_freezer
+				
+				show_debug_message(concat("Tried noise JP override, is noise: ", !ispeppino, " is freezer: ", _is_freezer))
+					
+				if (_noise_jetpack_override)
+				{
+					//also use pepper state if in PT
+					if (global.panic)
+						noisepizzapepper = true
+						
+					global.noisejetpack = true
+				}
+					
+			}
+
 		
 			if (_powerup_time == "BOTH"
 			|| (global.panic && _powerup_time == "PIZZATIME")
 			|| (!global.panic && _powerup_time == "NOTPIZATIME") )
 			{
-				var _powerup_type = _powerup_struct.poweruptype
+				
 				rd_give_transformation(_powerup_type)
 			}
 		
@@ -51,6 +74,11 @@ function rd_clear_transformation()
 	//Clear any powerups leftover (mort barrel rocket?)
 	with (obj_player)
 	{
+		// clear any leftovers from freezer_1/noisepizzapepper special state
+		noisepizzapepper = false
+		global.noisejetpack = false;
+
+		
 		//Checks if we are currently in a transformation
 		//Not sure why we need to check against door state...
 		if (!scr_transformationcheck() && state != states.comingoutdoor && state != states.door)

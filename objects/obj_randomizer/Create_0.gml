@@ -1,7 +1,7 @@
 //Keep UI text in front
 depth = -6000;
 
-version = "1.0";
+version = "1.3";
 
 //Progression
 //Track level
