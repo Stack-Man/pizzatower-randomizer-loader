@@ -19,8 +19,12 @@ if variable_global_exists("smallfont")
 			seedstr = concat("M", seedstr);
 			
 		versionstr = concat(versionstr, " ", seedstr)
+		
+		versionstr = concat(versionstr, " ", prevroom, " ", prevdoor, " ", room_get_name(room), " ", obj_player.targetDoor)
 
 	}
+	
+	
 	
 	draw_text(8, 0, versionstr);
 	

@@ -21,3 +21,6 @@ global.boss_levels = [boss_pepperman, boss_vigilante, boss_noise, boss_fakepep, 
 saved_hsp = 0;
 saved_movespeed = 0;
 current_powerup = poweruptype.none;
+
+prevroom = ""
+prevdoor = ""

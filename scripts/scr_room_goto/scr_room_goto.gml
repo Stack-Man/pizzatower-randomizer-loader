@@ -33,6 +33,10 @@ function scr_room_goto(_room)
 		var _door = rd_get_target_room_door()
 
 		var _new_room_name = _door.target_room
+		
+		//Update room name for special cases where stored name does not match actual name
+		_new_room_name = rd_handle_room_name(_new_room_name)
+		
 		var _new_room_id = asset_get_index(_new_room_name)
 		var _new_targetDoor = _door.target_letter
 		
@@ -42,27 +46,24 @@ function scr_room_goto(_room)
 		var msg = concat("Move from ", room_get_name(current_room), " ", current_room, " ", current_targetDoor, " to ", _new_room_name, " ", _new_room_id, " ", _new_targetDoor);
 		show_debug_message( msg );
 		
+		//Store room name and door we exited from
+		var _prev_room = room_get_name(room)
+		var _prev_door = obj_player.targetDoor
+		
+		//Set target door and go to room
+		//Player RoomStart handles transition with rd_transition()
 		obj_player.targetDoor = _new_targetDoor;
 		room_goto(_new_room_id)
 		
-		with (obj_randomizer) //trigger the enter room logic
+		with (obj_randomizer)
 		{
-			var player_hsp = 0;
-			var player_movespeed = 0;
-				
-			with (obj_player1)
-			{
-				player_hsp = hsp;
-				player_movespeed = movespeed;
-			}
-				
-			saved_hsp = player_hsp;
-			saved_movespeed = player_movespeed;
+			prevroom = _prev_room
+			prevdoor = _prev_door
 				
 			//Set on delay to allow transition objs to
 			//Set their targetDoor in their step events
-			alarm[0] = 2; //Delete/Solidfy unused transitions in the room
-			//alarm[1] = 2; //Reset powerup and add new one
+			//Delete/Solidfy unused transitions in the room
+			alarm[0] = 2; 
 		}
 	}
 	else
@@ -75,8 +76,14 @@ function scr_room_goto(_room)
 		//Clean up failed level entrances
 		//but only if we loaded a json, otherwise this will cause a crash!
 		with (obj_randomizer)
+		{
+			prevroom = ""
+			prevdoor = ""
+			
 			if (global.loaded_json)
 				alarm[0] = 2;
+		}
+			
 	}
 	
 	

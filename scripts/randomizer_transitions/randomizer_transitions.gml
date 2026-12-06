@@ -392,6 +392,28 @@ function rd_room_exception()
 	
 }
 
+function rd_handle_room_name(_name)
+{
+	//Overwrite special names with true name
+	switch (_name)
+	{
+		case "badland_5_2":
+		case "badland_5_3":
+			return "badland_5"
+		case "industrial_2_2":
+			return "industrial_2"
+		case "forest_G5_2":
+			return "forest_G5"
+		case "kidsparty_floor_4_3_2":
+			return "kidsparty_floor_4_3"
+		case "ruin_11_2":
+			return "ruin_11"
+	}
+	
+	//return initial if not special
+	return _name
+}
+
 //Functions below assume we are acting on an obj_player
 
 //TODO: doesn't face the outgoing direction despite _hallway_dir
