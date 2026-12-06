@@ -3,9 +3,13 @@ var _loaded = global.loaded_json && variable_struct_exists(global.loaded_json_st
 if (!_loaded)
 	show_debug_message(concat("Deleting level ", room_get_name(targetRoom), " as it is not in the struct"))
 
+var _is_boss = rd_array_contains(global.boss_levels, targetRoom) or object_index = obj_bossdoor
+var _should_destroy = global.loaded_json && !_loaded && !_is_boss
+
 //Delete if panic
 //Or if not loaded and not a boss level
-if ( global.panic || (!_loaded && !array_contains(global.boss_levels, targetRoom)) )
+//check if loaded json again so we dont delete if no json
+if ( global.panic || _should_destroy )
 {
 	instance_destroy();
 	instance_create(x, y + 144, obj_rubble);

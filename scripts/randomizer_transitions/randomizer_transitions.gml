@@ -44,32 +44,83 @@ function rd_use_randomizer_logic_on_transition(_room)
 	return _use_randomize_transition_logic
 }
 
+function rd_array_contains(_array, _item)
+{
+    for (var i = 0; i < array_length(_array); i++)
+    {
+        if (_array[i] == _item)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 //we MUST run this function in an alarm with a delay
 //because door objects do NOT set their targetDoor until their step function!
 
 //TODO: (cosmetic), does not arrive in taxi/shuttle if taxistop/spaceshuttlestop was destination
 function rd_transition()
 {
+
+	//Special cases for certain softlocks
+	rd_room_exception()
+	
 	//Assume we are called by obj_player
 	
 	show_debug_message(concat("Using RD transition in ", room_get_name(room), " for ", targetDoor))
 	
 	var _target_door = targetDoor
-	
-	
-	//Exiting from taxi and not entering taxi, override some values
-	if (state = states.taxi and !(_target_door == "taxi" or _target_door == "taxistart"))
+
+	//Load transformation first to prepare for possible
+	//state handling in transition func (such as shotgunanim in rd_bodyslam)
+	with (obj_randomizer)
 	{
-		cutscene = false
+		rd_clear_and_give_transformation()
+	}
+	
+	
+	//Exiting from taxi
+	if (!visible)
+	{
 		visible = true
 	}
+	
+	if (cutscene)
+	{
+		cutscene = false
+	}
+	
+	if (state == states.comingoutdoor or state == states.taxi or state == states.policetaxi or state == states.spaceshuttle)
+	{
+		state = states.normal
+	}
+	
+	
+	
 
 	var _results = rd_get_transition_obj_of_target_door(_target_door)
 
 	var _door_type = _results[0]
 	var _door_obj = _results[1]
+	
 	var _target_transition_type = _results[2]
 	var _target_transition_obj = _results[3]
+	var _override_scale_down = false
+	var _override_scale_left = false
+	
+	//badland_7 A has no vhall obj so we need to do some overrides
+	if (room == badland_7 and _target_door == "A")
+	{
+		_target_transition_type = obj_verticalhallway
+		_override_scale_down = true
+	}
+	else if (room == plage_cavern3 and _target_door == "A")
+	{
+		_target_transition_type = obj_hallway
+		_override_scale_left = true
+	}
 		
 	//assume type is defined if obj is
 	if (_target_transition_obj != undefined) 
@@ -80,10 +131,10 @@ function rd_transition()
 		switch (_target_transition_type)
 		{
 			case obj_hallway:
-				rd_hallway(_target_transition_obj, _door_obj)
+				rd_hallway(_target_transition_obj, _door_obj, _override_scale_left)
 				break;
 			case obj_verticalhallway:
-				rd_verticalhallway(_target_transition_obj, _door_obj)
+				rd_verticalhallway(_target_transition_obj, _door_obj, _override_scale_down)
 				break;
 			case obj_door:
 			case obj_geromedoor:
@@ -112,6 +163,8 @@ function rd_transition()
 	{
 		show_debug_message(concat("Could not find transition with target door ", targetDoor))
 	}
+	
+	
 
 }
 
@@ -163,7 +216,7 @@ function rd_get_transition_obj_of_target_door(_target_door)
 			break;
 	}
 	
-	show_debug_message(concat("rd_get_transition_obj_of_target_door for ", _target_door, " is obj ", object_get_name(_door_type)))
+	show_debug_message(concat("_door_obj for ", _target_door, " is obj ", object_get_name(_door_type)))
 		
 	//Get the first instance of this door object
 	//Assume it exists
@@ -187,12 +240,30 @@ function rd_get_transition_obj_of_target_door(_target_door)
 		
 	//Skip search for these, there is only one
 	//instance and it has no "targetDoor" variable
-	else if (array_contains(["taxi", "rocket", "ROCKET", "taxistart"], _target_door))
+	else if (rd_array_contains(["taxi", "taxistart"], _target_door))
 	{
 		_target_transition_obj = instance_find(_door_type, 0);
 		_target_transition_type = _door_type
 		_door_obj = _target_transition_obj
 				
+	}
+	else if (rd_array_contains(["rocket", "ROCKET"], _target_door))
+	{
+		_target_transition_obj = instance_find(obj_spaceshuttlestop, 0);
+		_target_transition_type = _door_type
+		_door_obj = _target_transition_obj
+		
+		//if no spaceshuttlestop, we must be going to a spaceshuttle instead
+		if (_target_transition_obj == noone)
+		{
+			show_debug_message("Override spaceshuttlestop with spaceshuttle")
+			_door_type = obj_spaceshuttle
+			_target_transition_type = obj_spaceshuttle
+			_target_transition_obj = instance_find(obj_spaceshuttle, 0)
+			_door_obj = _target_transition_obj
+		}
+		
+		
 	}
 	//decide if we are connecting to a secret start
 	//or exit
@@ -276,31 +347,89 @@ function rd_get_transition_obj_of_target_door(_target_door)
 		
 	}
 	
+	//Might not exist, some rooms dont have a transition object for a door obj
+	//in those cases, just use the door obj
+	if (_target_transition_obj == undefined and _door_obj != undefined)
+	{
+		show_debug_message("Override transition with door because transition was not found")
+		_target_transition_type = _door_type
+		_target_transition_obj = _door_obj
+	}
+	
+	show_debug_message(concat("_target_transition_obj for ", _target_door, " is obj ", object_get_name(_target_transition_type)))
+	
 	return [_door_type, _door_obj, _target_transition_type, _target_transition_obj]
+}
+
+function rd_room_exception()
+{
+	if (room == kidsparty_escape1 && global.panic && obj_player.targetDoor == "C")
+	{
+		with (obj_shotgunblock)
+		{
+			instance_destroy(self)
+		}
+	}
+	else if (string_pos("sewer", room_get_name(room)) > 0)
+	{
+		if (!ispeppino)
+			instance_create_depth(x, y, depth, obj_surfback)
+		else
+		{
+			with (obj_surfback)
+			{
+				instance_destroy(self)
+			}
+		}
+	}
+	else
+	{
+		with (obj_surfback)
+		{
+			instance_destroy(self)
+		}
+	}
+	
 }
 
 //Functions below assume we are acting on an obj_player
 
-function rd_hallway(_hallway, _door_obj)
+//TODO: doesn't face the outgoing direction despite _hallway_dir
+//TODO: doesn't transition from vhall to hall running with correct state, just reset for now
+function rd_hallway(_hallway, _door_obj, _override_scale_left = false)
 {
+	//The direction the player should face
+	var _hallway_offset =  _hallway.image_xscale * -1;	
+	var _hallway_dir = sign(_hallway.image_xscale) * -1;
+	
+	if (_override_scale_left)
+	{
+		_hallway_offset = 0
+		_hallway_dir = -1
+	}
+	
 	//Update VSP and HSP and state
 	//if not entering from another hallway
-	if (not hallway)
+	if (verticalhallway)
 	{
 		state = states.normal
 		
-		hsp = abs(vsp) * _hallway.image_xscale * -1;	
+		hsp = 0
 		vsp = 0
 	}
+	else if (hallway)
+	{
+		show_debug_message("Hallway from hallway")
+		hsp = abs(hsp) * _hallway_dir
+		image_xscale = _hallway_dir
+	}
 	
-	var _true_direction =  _hallway.image_xscale * -1;	
 	//Place player relative to the DESTINATION hallway's 
 	//direciton and scale, instead of the SOURCE hallway
-	x = _door_obj.x + (_true_direction * 100);
+	x = _door_obj.x + (_hallway_offset * 100);
 	y = _door_obj.y - 14;
 }
 
-//TODO: Doesn't work if shotgun is applied
 function rd_superjump()
 {
 	//TODO: no sound plays
@@ -316,17 +445,40 @@ function rd_superjump()
 	image_index = 0;
 }
 
-//TODO: does not work at all
+//TODO: when shotgun, can get overriden by wlalclimb, or just immediately end
+//
 function rd_bodyslam()
-{
-	state = states.freefall;
-	freefallsmash = 12;
-	vsp = max(vsp, 14);
-	sprite_index = spr_bodyslamfall;
-	image_index = 0;
+{	
+	input_buffer_slap = 0;
+	
+	if !shotgunAnim
+	{
+		sprite_index = spr_bodyslamstart;
+		image_index = 0;
+		state = states.freefall;
+		pistolanim = -4;
+		vsp = 20;
+	}
+	else if ispeppino
+	{
+		sprite_index = spr_shotgunjump1;
+		image_index = 0;
+		state = states.freefall;
+		vsp = 20;
+	}
+	else
+	{
+		notification_push(notifs.shotgunblast_start, [room]);
+		state = states.shotgunshoot;
+		minigunshot = 3;
+		minigunbuffer = 0;
+		sprite_index = spr_playerN_minigundown;
+		image_index = 0;
+	}
 }
 
-function rd_verticalhallway(_verticalhallway, _door_obj)
+//TODO: bodyslam does not work, disabling
+function rd_verticalhallway(_verticalhallway, _door_obj, _override_scale_down = false)
 {
 	verticalbuffer = 2;
 	
@@ -343,16 +495,19 @@ function rd_verticalhallway(_verticalhallway, _door_obj)
 		//flip of target vhallway
 		vhallwaydirection = sign(_verticalhallway.image_yscale) * -1 
 		
+		//override if the vallhway obj doesnt actually exist
+		if (_override_scale_down)
+			vhallwaydirection = 1
+		
 		//Update state since we may be in an incompatible state
 		
 		//clear HSP
 		hsp = 0
 
-		//TODO: does not work if shotgun powerup is given,
-		//may be overriding?
+
 		if (vhallwaydirection > 0)
 		{
-			rd_bodyslam()
+			//rd_bodyslam()
 		}
 		else
 		{
@@ -416,7 +571,6 @@ function rd_door(_door, _door_obj)
 	hsp = 0
 	
 	state = states.comingoutdoor
-	image_index = 0;
 	
 	x = _door_obj.x + 16;
 	y = _door_obj.y - 14;

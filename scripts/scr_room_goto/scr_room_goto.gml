@@ -62,7 +62,7 @@ function scr_room_goto(_room)
 			//Set on delay to allow transition objs to
 			//Set their targetDoor in their step events
 			alarm[0] = 2; //Delete/Solidfy unused transitions in the room
-			alarm[1] = 2; //Reset powerup and add new one
+			//alarm[1] = 2; //Reset powerup and add new one
 		}
 	}
 	else
@@ -72,8 +72,11 @@ function scr_room_goto(_room)
 		//clean up failed level entrances
 		show_debug_message(concat("Went directly to room ", room_get_name(_room)))
 		
+		//Clean up failed level entrances
+		//but only if we loaded a json, otherwise this will cause a crash!
 		with (obj_randomizer)
-			alarm[0] = 2;
+			if (global.loaded_json)
+				alarm[0] = 2;
 	}
 	
 	
